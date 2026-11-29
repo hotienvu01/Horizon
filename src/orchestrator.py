@@ -290,7 +290,7 @@ class HorizonOrchestrator:
                 )
 
             delivered_sets = [self.storage.delivered_urls(lang) for lang in self.config.ai.languages]
-            merged_items = [item for item in merged_items if not all(str(item.url) in seen for seen in delivered_sets)]
+            merged_items = [item for item in merged_items if not delivered_sets or not all(str(item.url) in seen for seen in delivered_sets)]
             if not merged_items:
                 return
 
@@ -332,7 +332,7 @@ class HorizonOrchestrator:
                     if item.processing and lang in item.processing.artifacts
                     and str(item.url) not in delivered_urls
                 ]
-                if not language_items:
+                if important_items and not language_items:
                     continue
                 summarizer = DailySummarizer(
                     profile_names=self.profiles.names,
