@@ -1,0 +1,2 @@
+Verified Vietnam housing policy, supply, legal changes and market data; reject listings and speculation.
+Score 0-10: 7+ only for timely, credible and actionable information. 0-4 for promotion or unsupported claims.

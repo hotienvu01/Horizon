@@ -289,6 +289,11 @@ class HorizonOrchestrator:
                     f"→ {len(merged_items)} unique items\n"
                 )
 
+            delivered_sets = [self.storage.delivered_urls(lang) for lang in self.config.ai.languages]
+            merged_items = [item for item in merged_items if not all(str(item.url) in seen for seen in delivered_sets)]
+            if not merged_items:
+                return
+
             # 4. Analyze with AI
             analyzed_items = await self.analyze_items(merged_items)
             self.console.print(
@@ -321,10 +326,14 @@ class HorizonOrchestrator:
             # 7. Generate and save daily summaries for each configured language
             today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             for lang in self.config.ai.languages:
+                delivered_urls = self.storage.delivered_urls(lang)
                 language_items = [
                     item for item in important_items
                     if item.processing and lang in item.processing.artifacts
+                    and str(item.url) not in delivered_urls
                 ]
+                if not language_items:
+                    continue
                 summarizer = DailySummarizer(
                     profile_names=self.profiles.names,
                     profile_order=self.config.digest.profile_order,
@@ -397,6 +406,7 @@ class HorizonOrchestrator:
                         lang=lang,
                         summarizer=summarizer,
                     )
+                self.storage.mark_delivered(lang, [str(item.url) for item in language_items])
                 if self.wechat_notifier:
                     await self.wechat_notifier.send_daily_summary(summary, lang)
 

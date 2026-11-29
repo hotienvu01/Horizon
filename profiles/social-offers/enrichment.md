@@ -1,0 +1,2 @@
+Verified Vietnam public benefits and consumer offers; require eligibility and expiry; reject scams and affiliate spam.
+Explain facts, implications, eligibility, deadlines and limitations. Cite sources.

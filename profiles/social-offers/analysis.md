@@ -1,0 +1,2 @@
+Verified Vietnam public benefits and consumer offers; require eligibility and expiry; reject scams and affiliate spam.
+Score 0-10: 7+ only for timely, credible and actionable information. 0-4 for promotion or unsupported claims.

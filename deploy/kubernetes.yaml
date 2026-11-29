@@ -21,8 +21,8 @@ metadata:
   name: horizon
   namespace: horizon
 spec:
-  schedule: "0 8 * * *"
-  timeZone: Asia/Bangkok
+  schedule: "0 8,13 * * *"
+  timeZone: Asia/Ho_Chi_Minh
   suspend: false
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600

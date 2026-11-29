@@ -121,6 +121,14 @@ class StorageManager:
 
         return self.config_path
 
+    def delivered_urls(self, language: str) -> set[str]:
+        path = safe_output_path(self.data_dir, f"delivered-{language}.json")
+        return set(json.loads(path.read_text())) if path.exists() else set()
+
+    def mark_delivered(self, language: str, urls: list[str]) -> None:
+        path = safe_output_path(self.data_dir, f"delivered-{language}.json")
+        _atomic_write_text(path, json.dumps(sorted(self.delivered_urls(language) | set(urls))))
+
     def save_daily_summary(self, date: str, markdown: str, language: str = "en") -> Path:
         filename = f"horizon-{date}-{language}.md"
         filepath = safe_output_path(self.summaries_dir, filename)

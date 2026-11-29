@@ -1,10 +1,14 @@
 {
   "ai": {
     "provider": "openai",
-    "model": "gpt-6.1-sol",
+    "model": "gemini-4-hydrogen-medium",
     "api_key_env": "OPENAI_API_KEY",
     "base_url": "http://192.168.1.10:30080/v1",
-    "api_mode": "responses"
+    "api_mode": "responses",
+    "languages": [
+      "en",
+      "vi"
+    ]
   },
   "sources": {
     "rss": [
@@ -12,8 +16,68 @@
         "name": "Simon Willison",
         "url": "https://simonwillison.net/atom/everything/",
         "profile": "tech-news"
+      },
+      {
+        "name": "Vietstock",
+        "url": "https://news.google.com/rss/search?q=site%3Avietstock.vn+when%3A1d&hl=vi&gl=VN&ceid=VN%3Avi",
+        "profile": "finance-news"
+      },
+      {
+        "name": "CafeF",
+        "url": "https://news.google.com/rss/search?q=site%3Acafef.vn+when%3A1d&hl=vi&gl=VN&ceid=VN%3Avi",
+        "profile": "finance-news"
+      },
+      {
+        "name": "Housing",
+        "url": "https://news.google.com/rss/search?q=b%E1%BA%A5t+%C4%91%E1%BB%99ng+s%E1%BA%A3n+ch%C3%ADnh+s%C3%A1ch+when%3A1d&hl=vi&gl=VN&ceid=VN%3Avi",
+        "profile": "real-estate"
+      },
+      {
+        "name": "Benefits",
+        "url": "https://news.google.com/rss/search?q=tr%E1%BB%A3+c%E1%BA%A5p+ph%C3%BAc+l%E1%BB%A3i+%C6%B0u+%C4%91%C3%A3i+when%3A1d&hl=vi&gl=VN&ceid=VN%3Avi",
+        "profile": "social-offers"
+      },
+      {
+        "name": "Martin Fowler",
+        "url": "https://martinfowler.com/feed.atom",
+        "profile": "tech-blog"
       }
-    ]
+    ],
+    "hackernews": {
+      "enabled": true,
+      "fetch_top_stories": 25,
+      "min_score": 100,
+      "profile": "tech-news"
+    },
+    "github": [
+      {
+        "type": "repo_releases",
+        "owner": "kubernetes",
+        "repo": "kubernetes",
+        "profile": "tech-news"
+      }
+    ],
+    "reddit": {
+      "enabled": true,
+      "subreddits": [
+        {
+          "subreddit": "ExperiencedDevs",
+          "fetch_limit": 10,
+          "min_score": 30,
+          "profile": "tech-blog"
+        }
+      ]
+    },
+    "telegram": {
+      "enabled": true,
+      "channels": [
+        {
+          "channel": "durov",
+          "fetch_limit": 10,
+          "profile": "tech-news"
+        }
+      ]
+    }
   },
   "processing": {
     "profiles_dir": "profiles",
@@ -22,7 +86,50 @@
       "tech-news": {
         "threshold": 7,
         "topic_dedup": true
+      },
+      "tech-blog": {
+        "threshold": 7,
+        "topic_dedup": true
+      },
+      "finance-news": {
+        "threshold": 7,
+        "topic_dedup": true
+      },
+      "real-estate": {
+        "threshold": 7,
+        "topic_dedup": true
+      },
+      "social-offers": {
+        "threshold": 7,
+        "topic_dedup": true
       }
+    }
+  },
+  "digest": {
+    "max_items": 30,
+    "group_by": "profile"
+  },
+  "webhook": {
+    "enabled": true,
+    "url_env": "HORIZON_WEBHOOK_URL",
+    "platform": "generic",
+    "delivery": "summary",
+    "languages": [
+      "en",
+      "vi"
+    ],
+    "headers": "Authorization: Bearer ${HORIZON_WEBHOOK_TOKEN}\nContent-Type: application/json; charset=utf-8",
+    "request_body": {
+      "source": "horizon",
+      "date": "#{date}",
+      "language": "#{language}",
+      "status": "#{result}",
+      "kind": "#{message_kind}",
+      "title": "#{message_title}",
+      "content_markdown": "#{summary}",
+      "selected_count": "#{important_items}",
+      "fetched_count": "#{all_items}",
+      "timestamp": "#{timestamp}"
     }
   }
 }

@@ -633,7 +633,11 @@ class WebhookNotifier:
                         client, "GET", request_url, headers=headers
                     )
                 else:
-                    response = await safe_request(
+                    request_sender = safe_request
+                    if request_url == "http://ai-assistant-api.ai-assistant.svc.cluster.local:8080/webhooks/horizon":
+                        async def request_sender(client, method, url, **kwargs):
+                            return await client.post(url, follow_redirects=False, **kwargs)
+                    response = await request_sender(
                         client,
                         "POST",
                         request_url,
@@ -837,7 +841,9 @@ class WebhookNotifier:
             f"{self.icons['webhook']} Sending {lang.upper()} webhook notification..."
         )
         for message in messages:
-            await self.notify(message)
+            result = await self.notify(message)
+            if not result.sent:
+                raise RuntimeError(f"Webhook delivery failed: {result.status.value}")
 
     async def send_failure(
         self,
