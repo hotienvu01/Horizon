@@ -115,10 +115,11 @@ sed "s|HORIZON_IMAGE|$IMAGE_REFERENCE|g" deploy/kubernetes.yaml > /tmp/horizon.y
 kubectl apply --dry-run=server -f /tmp/horizon.yaml
 kubectl apply -f /tmp/horizon.yaml
 # Exercise the built runtime and PVC without invoking a paid AI provider.
-kubectl -n horizon create job --from=cronjob/horizon horizon-smoke-$BUILD_NUMBER --dry-run=client -o json | jq '.spec.template.spec.containers[0].command=["/app/.venv/bin/horizon"] | .spec.template.spec.containers[0].args=["--help"]' | kubectl apply -f -
+kubectl -n horizon rollout status deployment/horizon-trigger --timeout=180s
+kubectl -n horizon get configmap horizon-job -o json | jq -r '.data["job.json"]' | jq --arg name "horizon-smoke-$BUILD_NUMBER" '.metadata={name:$name,namespace:"horizon"} | .spec.template.spec.containers[0].command=["/app/.venv/bin/horizon"] | .spec.template.spec.containers[0].args=["--help"]' | kubectl apply -f -
 kubectl -n horizon wait --for=condition=complete job/horizon-smoke-$BUILD_NUMBER --timeout=300s
 kubectl -n horizon logs job/horizon-smoke-$BUILD_NUMBER
-kubectl -n horizon get cronjob,pvc
+kubectl -n horizon get deployment,service,pvc
 '''
                     }
                 }

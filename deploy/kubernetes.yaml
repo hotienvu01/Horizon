@@ -9,68 +9,145 @@ metadata:
   name: horizon-data
   namespace: horizon
 spec:
-  accessModes: [ReadWriteOnce]
+  accessModes:
+  - ReadWriteOnce
   storageClassName: local-path
   resources:
     requests:
       storage: 5Gi
 ---
-apiVersion: batch/v1
-kind: CronJob
+apiVersion: v1
+kind: ConfigMap
 metadata:
-  name: horizon
+  name: horizon-job
+  namespace: horizon
+data:
+  job.json: '{"apiVersion": "batch/v1", "kind": "Job", "spec": {"backoffLimit": 0,
+    "activeDeadlineSeconds": 3600, "template": {"spec": {"restartPolicy": "Never",
+    "automountServiceAccountToken": false, "securityContext": {"runAsUser": 10001,
+    "runAsGroup": 10001, "fsGroup": 10001}, "imagePullSecrets": [{"name": "nexus-regcred"}],
+    "containers": [{"name": "horizon", "image": "HORIZON_IMAGE", "command": ["/app/.venv/bin/horizon"],
+    "args": ["--hours", "24"], "env": [{"name": "PYTHONUNBUFFERED", "value": "1"}],
+    "envFrom": [{"secretRef": {"name": "horizon-ai"}}], "securityContext": {"allowPrivilegeEscalation":
+    false, "capabilities": {"drop": ["ALL"]}}, "resources": {"requests": {"cpu": "100m",
+    "memory": "256Mi"}, "limits": {"cpu": "1", "memory": "1Gi"}}, "volumeMounts":
+    [{"name": "data", "mountPath": "/app/data"}, {"name": "config", "mountPath": "/app/data/config.json",
+    "subPath": "config.json", "readOnly": true}]}], "volumes": [{"name": "data", "persistentVolumeClaim":
+    {"claimName": "horizon-data"}}, {"name": "config", "configMap": {"name": "horizon-config"}}]}},
+    "ttlSecondsAfterFinished": 86400}}'
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: horizon-trigger
+  namespace: horizon
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: horizon-trigger
+  namespace: horizon
+rules:
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: horizon-trigger
+  namespace: horizon
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: horizon-trigger
+subjects:
+- kind: ServiceAccount
+  name: horizon-trigger
+  namespace: horizon
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: horizon-trigger
   namespace: horizon
 spec:
-  schedule: "0 8,13 * * *"
-  timeZone: Asia/Ho_Chi_Minh
-  suspend: false
-  concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 3600
-  successfulJobsHistoryLimit: 3
-  failedJobsHistoryLimit: 3
-  jobTemplate:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: horizon-trigger
+  template:
+    metadata:
+      labels:
+        app: horizon-trigger
     spec:
-      backoffLimit: 1
-      activeDeadlineSeconds: 3600
-      template:
-        spec:
-          restartPolicy: Never
-          automountServiceAccountToken: false
-          securityContext:
-            runAsUser: 10001
-            runAsGroup: 10001
-            fsGroup: 10001
-          imagePullSecrets:
-            - name: nexus-regcred
-          containers:
-            - name: horizon
-              image: HORIZON_IMAGE
-              command: ["/app/.venv/bin/horizon"]
-              args: ["--hours", "24"]
-              env:
-                - name: PYTHONUNBUFFERED
-                  value: "1"
-              envFrom:
-                - secretRef:
-                    name: horizon-ai
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop: [ALL]
-              resources:
-                requests: {cpu: 100m, memory: 256Mi}
-                limits: {cpu: "1", memory: 1Gi}
-              volumeMounts:
-                - name: data
-                  mountPath: /app/data
-                - name: config
-                  mountPath: /app/data/config.json
-                  subPath: config.json
-                  readOnly: true
-          volumes:
-            - name: data
-              persistentVolumeClaim:
-                claimName: horizon-data
-            - name: config
-              configMap:
-                name: horizon-config
+      serviceAccountName: horizon-trigger
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+      imagePullSecrets:
+      - name: nexus-regcred
+      containers:
+      - name: trigger
+        image: HORIZON_IMAGE
+        command:
+        - /app/.venv/bin/python
+        - -m
+        - src.services.scheduler_trigger
+        ports:
+        - containerPort: 8080
+        env:
+        - name: HORIZON_TRIGGER_KEY
+          valueFrom:
+            secretKeyRef:
+              name: horizon-trigger
+              key: key
+        volumeMounts:
+        - name: job
+          mountPath: /etc/horizon-job
+          readOnly: true
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+      volumes:
+      - name: job
+        configMap:
+          name: horizon-job
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: horizon-trigger
+  namespace: horizon
+spec:
+  selector:
+    app: horizon-trigger
+  ports:
+  - port: 8080
+    targetPort: 8080
