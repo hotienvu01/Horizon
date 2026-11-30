@@ -92,7 +92,7 @@
         "topic_dedup": true
       },
       "finance-news": {
-        "threshold": 3,
+        "threshold": 0,
         "topic_dedup": true
       },
       "real-estate": {
